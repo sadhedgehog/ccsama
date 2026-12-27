@@ -2,10 +2,11 @@
 //!
 //! Once a day, and whenever asked, the app asks GitHub for the latest release. Installing one
 //! downloads this system's archive and checks it against the size and SHA-256 digest GitHub
-//! recorded when it was uploaded. Then it unpacks the archive and makes sure the new program starts
-//! and reports the expected version; on macOS it must also carry a valid signature from the same
-//! team as this copy. Only then is the new copy swapped in and started, and this one quits. The new
-//! copy waits for the old one to be gone, then tidies up.
+//! recorded when it was uploaded; a release without a digest is refused. Then it unpacks the
+//! archive. On macOS the new copy must carry a valid signature from the same team as this copy,
+//! and that is checked before anything in it runs. Then the new program has to start and report
+//! the expected version. Only then is the new copy swapped in and started, and this one quits. The
+//! new copy waits for the old one to be gone, then tidies up.
 
 use anyhow::{Context as _, anyhow, bail};
 use cc_same_core::{Paths, fsx};
@@ -21,9 +22,9 @@ use std::time::{Duration, Instant};
 
 /// This copy's version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const LATEST: &str = "https://api.github.com/repos/songkeys/cc-same/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/sadhedgehog/ccsama/releases/latest";
 /// Where people can download the latest release themselves.
-pub const DOWNLOADS: &str = "https://github.com/songkeys/cc-same/releases/latest";
+pub const DOWNLOADS: &str = "https://github.com/sadhedgehog/ccsama/releases/latest";
 /// What changed in each version, as of this build.
 pub const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 /// Given to a freshly installed copy, followed by the process id of the copy it replaces.
@@ -151,7 +152,7 @@ fn client(timeout: Duration) -> anyhow::Result<reqwest::blocking::Client> {
     // ring does the cryptography; installing it a second time changes nothing.
     let _ = rustls::crypto::ring::default_provider().install_default();
     Ok(reqwest::blocking::Client::builder()
-        .user_agent(format!("CC-Same/{VERSION} (+https://github.com/songkeys/cc-same)"))
+        .user_agent(format!("CC-Same/{VERSION} (+https://github.com/sadhedgehog/ccsama)"))
         .connect_timeout(Duration::from_secs(20))
         .timeout(timeout)
         .build()?)
@@ -232,6 +233,10 @@ fn archive_name(version: &Version) -> Option<String> {
 /// Download `asset` into `dir` (emptied first), counting the bytes into `progress`, and check its
 /// size and digest.
 pub fn download(asset: &Asset, dir: &Path, progress: &AtomicU64) -> Outcome<PathBuf> {
+    let Some(expected) = &asset.sha256 else {
+        let error = anyhow!("GitHub lists no SHA-256 for {}", asset.name);
+        return Err(Failure::new(Problem::Unverified, error));
+    };
     let _ = fs::remove_dir_all(dir);
     fsx::create_private_dir_all(dir).because(Problem::Other)?;
     let path = dir.join(&asset.name);
@@ -261,18 +266,17 @@ pub fn download(asset: &Asset, dir: &Path, progress: &AtomicU64) -> Outcome<Path
         let error = anyhow!("the download of {} stopped at {total} of {} bytes", asset.name, asset.size);
         return Err(Failure::new(Problem::Offline, error));
     }
-    if let Some(expected) = &asset.sha256 {
-        let actual = format!("{:x}", hasher.finalize());
-        if actual != *expected {
-            let error = anyhow!("{} has the SHA-256 {actual}, not {expected}", asset.name);
-            return Err(Failure::new(Problem::Unverified, error));
-        }
+    let actual = format!("{:x}", hasher.finalize());
+    if actual != *expected {
+        let error = anyhow!("{} has the SHA-256 {actual}, not {expected}", asset.name);
+        return Err(Failure::new(Problem::Unverified, error));
     }
     Ok(path)
 }
 
-/// Unpack a downloaded archive next to it and check the new copy: it has to start and report
-/// `version`, and on macOS be signed like `target`, the copy it is to replace. Returns what
+/// Unpack a downloaded archive next to it and check the new copy: on macOS it has to be signed
+/// like `target`, the copy it is to replace, and only then is it started, to report `version`. The
+/// order matters: starting it first would run the code the signature is there to refuse. Returns what
 /// [`install`] swaps in: the app bundle on macOS, the program on Windows, the unpacked folder
 /// (`bin/`, `share/`) on Linux.
 pub fn unpack(archive: &Path, version: &Version, target: &Path) -> Outcome<PathBuf> {
@@ -281,8 +285,8 @@ pub fn unpack(archive: &Path, version: &Version, target: &Path) -> Outcome<PathB
     fs::create_dir_all(&dir).because(Problem::Other)?;
     platform::extract(archive, &dir).because(Problem::Unverified)?;
     let (staged, program) = platform::find(&dir).because(Problem::Unverified)?;
-    check_version(&program, version).because(Problem::Unverified)?;
     platform::check_signature(&staged, target).because(Problem::Unverified)?;
+    check_version(&program, version).because(Problem::Unverified)?;
     Ok(staged)
 }
 
@@ -840,6 +844,10 @@ mod tests {
         assert_eq!(problem(fetch(&"0".repeat(64), body.len() as u64)), Problem::Unverified);
         assert_eq!(problem(fetch(&digest, body.len() as u64 - 1)), Problem::Unverified);
         assert_eq!(problem(fetch(&digest, body.len() as u64 + 1)), Problem::Offline);
+        let undigested =
+            Asset { name: "archive.zip".into(), url: serve(body.clone()), size: body.len() as u64, sha256: None };
+        let refused = download(&undigested, &dir.path().join("updates"), &AtomicU64::new(0)).unwrap_err();
+        assert_eq!(refused.problem, Problem::Unverified);
     }
 
     /// Tests that write a program and run it take turns: a process started by another test at
@@ -923,12 +931,18 @@ mod tests {
         };
         let target = bundle(&dir.path().join("Applications"), "0.0.1");
         let new = bundle(&dir.path().join("build"), "9.9.9");
+        // The new copy leaves a file behind if it is ever started.
+        let ran = dir.path().join("ran");
+        let program = new.join("Contents/MacOS/CC Same");
+        fs::write(&program, format!("#!/bin/sh\ntouch '{}'\necho \"CC Same 9.9.9\"\n", ran.display())).unwrap();
+        run(Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&new)).unwrap();
         let archive = dir.path().join("updates/CC-Same-9.9.9-macos-arm64.zip");
         fs::create_dir_all(archive.parent().unwrap()).unwrap();
         run(Command::new("/usr/bin/ditto").args(["-c", "-k", "--keepParent"]).arg(&new).arg(&archive)).unwrap();
         // Neither copy is signed by a team, and Gatekeeper does not accept ad-hoc code.
         let refused = unpack(&archive, &Version::new(9, 9, 9), &target).unwrap_err();
         assert_eq!(refused.problem, Problem::Unverified, "{:#}", refused.error);
+        assert!(!ran.exists(), "the refused copy was started");
     }
 
     #[cfg(windows)]
