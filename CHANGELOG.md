@@ -3,6 +3,27 @@
 What changed in each version of CC Same. The app shows these notes after it updates, and under
 Settings › Updates.
 
+## 0.1.16-ccsama.1 - 2026-12-27
+
+The first release of the [sadhedgehog/ccsama](https://github.com/sadhedgehog/ccsama) fork: CC Same
+0.1.16 after a safety audit.
+
+### Security
+
+- **Updates come from this fork.** The app looked for new versions at songkeys/cc-same, and would have
+  replaced this build with one from there.
+- **On a Mac, an update's signature is checked before the update is started.** The downloaded copy was
+  started first, to ask its version, and its signature checked afterwards.
+- **An update without a checksum is refused.** The check was skipped when GitHub listed none.
+- **Newer libraries**, with fixes for published security advisories: rustls-webpki,
+  webpki-root-certs, serde_json, url, tokio, rustix, quinn and heapless.
+
+### Known limits
+
+- The Mac app is not notarized: open it once, then System Settings › Privacy & Security › Open Anyway.
+  It finds new versions but cannot install them itself; download them from the releases page.
+- The Windows and Linux builds are not signed.
+
 ## 0.1.16 - 2026-12-23
 
 ### Changed

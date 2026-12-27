@@ -21,7 +21,8 @@ fn embed_windows_resources() {
     println!("cargo:rerun-if-changed={}", icon.display());
     let esc = |p: &Path| p.to_string_lossy().replace('\\', "\\\\");
     let version = env!("CARGO_PKG_VERSION");
-    let mut parts = version.split('.').map(|p| p.parse::<u16>().unwrap_or(0)).chain(std::iter::repeat(0));
+    let release = version.split(['-', '+']).next().unwrap_or(version);
+    let mut parts = release.split('.').map(|p| p.parse::<u16>().unwrap_or(0)).chain(std::iter::repeat(0));
     let numeric = format!(
         "{},{},{},{}",
         parts.next().unwrap(),

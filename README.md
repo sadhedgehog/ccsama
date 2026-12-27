@@ -5,8 +5,8 @@
 <h1 align="center">CC Same</h1>
 
 <p align="center">
-  <a href="https://github.com/songkeys/cc-same/actions/workflows/ci.yml"><img src="https://github.com/songkeys/cc-same/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/songkeys/cc-same/releases"><img src="https://img.shields.io/github/v/release/songkeys/cc-same?include_prereleases&label=release" alt="Release"></a>
+  <a href="https://github.com/sadhedgehog/ccsama/actions/workflows/ci.yml"><img src="https://github.com/sadhedgehog/ccsama/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/sadhedgehog/ccsama/releases"><img src="https://img.shields.io/github/v/release/sadhedgehog/ccsama?include_prereleases&label=release" alt="Release"></a>
 </p>
 
 <p align="center">
@@ -19,6 +19,10 @@
   &nbsp;
   <img src="docs/images/app-dark.png" width="380" alt="CC Same in dark mode">
 </p>
+
+> This is a fork of [songkeys/cc-same](https://github.com/songkeys/cc-same), which wrote the app. It
+> adds a stricter updater that follows this repository's releases, and newer dependencies; see the
+> [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -54,11 +58,13 @@ command-line tool. Both share one engine.
 ## Install
 
 **App.** Download `CC-Same-<version>-<platform>` from
-[Releases](https://github.com/songkeys/cc-same/releases): the `.dmg` for `macos-arm64` or `macos-x64`,
+[Releases](https://github.com/sadhedgehog/ccsama/releases): the `.dmg` for `macos-arm64` or `macos-x64`,
 or the archive for `windows-x64`, `linux-x64` or `linux-arm64`. Open it and switch on
 **Sync in the background**. That's all: from then on the app updates itself (Settings › Updates).
 
-- The Mac app is signed with a Developer ID and notarized by Apple.
+- The Mac app of this fork is not signed with a Developer ID or notarized, so macOS blocks it the
+  first time: open it once, then **System Settings → Privacy & Security → Open Anyway**. For the same
+  reason it finds new versions but cannot install them itself: download those from Releases.
 - The Windows build is not code-signed yet, so SmartScreen may ask first: **More info → Run anyway**.
 - On Linux, unpack the archive into `~/.local`:
   `tar -xzf CC-Same-<version>-linux-x64.tar.gz -C ~/.local --strip-components=1`.
@@ -69,7 +75,7 @@ or the archive for `windows-x64`, `linux-x64` or `linux-arm64`. Open it and swit
 **Command line.**
 
 ```bash
-cargo install --locked --git https://github.com/songkeys/cc-same cc-same
+cargo install --locked --git https://github.com/sadhedgehog/ccsama cc-same
 cc-same install
 ```
 
