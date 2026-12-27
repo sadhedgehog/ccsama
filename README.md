@@ -21,8 +21,8 @@
 </p>
 
 > This is a fork of [songkeys/cc-same](https://github.com/songkeys/cc-same), which wrote the app. It
-> adds a stricter updater that follows this repository's releases, and newer dependencies; see the
-> [changelog](CHANGELOG.md).
+> runs on Macs with Apple silicon only, never connects to the internet, does not update itself, and
+> keeps no logs; see the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -31,8 +31,8 @@ Switch accounts and the sidebar is empty, even though every conversation is stil
 `~/.claude/projects`. CC Same keeps every account's list in step: sessions, titles, archive
 state, deletions, scheduled tasks and task suggestions. Whichever account you sign in to looks the same.
 
-It works on **macOS**, **Windows** and **Linux**, and comes as a small desktop app and a
-command-line tool. Both share one engine.
+It works on **Macs with Apple silicon**, and comes as a small desktop app and a command-line tool.
+Both share one engine.
 
 ## The app
 
@@ -40,37 +40,30 @@ command-line tool. Both share one engine.
   behind drifts out until it catches up. One sentence says what is going on.
 - **One switch.** *Sync in the background* keeps every account identical from login, even with the
   window closed.
-- **Menu bar / system tray.** The status, *Sync now* and the background switch are a click away.
+- **Menu bar.** The status, *Sync now* and the background switch are a click away.
   Hide the icon in Settings, and choose whether the app opens quietly at login. On macOS the app
   is in the Dock only while its window is open, unless you set it to stay.
 - **Speaks your language.** English, 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español,
   Português (Brasil) and Русский, following the system unless you pick one. Light and dark follow
   the system too.
 - **Undo built in.** Snapshots of every session list, restorable from Settings.
-- **One-click account switching** (macOS, Linux). Switch Claude to another account from the window
+- **One-click account switching.** Switch Claude to another account from the window
   or the menu bar, without signing out: CC Same keeps each sign-in and trades them while Claude
   restarts. Your accounts form a numbered list, the way
   [claude-swap](https://github.com/realiti4/claude-swap) keeps one: **Next Account** goes round it,
   and each account shows its 5-hour and weekly plan usage as Claude last read it.
-- **Keeps itself up to date.** A new version downloads in the background and installs when the
-  window is closed or the app quits; *What's new* shows what changed.
+- **Offline.** The app contains no code that opens a network connection: no updates, no
+  telemetry, no crash reports. It writes no log files.
 
 ## Install
 
-**App.** Download `CC-Same-<version>-<platform>` from
-[Releases](https://github.com/sadhedgehog/ccsama/releases): the `.dmg` for `macos-arm64` or `macos-x64`,
-or the archive for `windows-x64`, `linux-x64` or `linux-arm64`. Open it and switch on
-**Sync in the background**. That's all: from then on the app updates itself (Settings › Updates).
+**App.** Download `CC-Same-<version>-macos-arm64.dmg` from
+[Releases](https://github.com/sadhedgehog/ccsama/releases), open it, drag the app to Applications, and
+switch on **Sync in the background**.
 
-- The Mac app of this fork is not signed with a Developer ID or notarized, so macOS blocks it the
-  first time: open it once, then **System Settings → Privacy & Security → Open Anyway**. For the same
-  reason it finds new versions but cannot install them itself: download those from Releases.
-- The Windows build is not code-signed yet, so SmartScreen may ask first: **More info → Run anyway**.
-- On Linux, unpack the archive into `~/.local`:
-  `tar -xzf CC-Same-<version>-linux-x64.tar.gz -C ~/.local --strip-components=1`.
-  The tray icon needs StatusNotifier support: KDE has it, and so does GNOME with the AppIndicator
-  extension (on by default in Ubuntu). Without it, closing the window quits the app; background
-  sync keeps running either way.
+- The app is not signed with a Developer ID or notarized, so macOS blocks it the first time: open it
+  once, then **System Settings → Privacy & Security → Open Anyway**.
+- It never looks for new versions. To update, download the newer one and replace the app.
 
 **Command line.**
 
@@ -79,7 +72,7 @@ cargo install --locked --git https://github.com/sadhedgehog/ccsama cc-same
 cc-same install
 ```
 
-or grab `cc-same-cli-<version>-<platform>` from Releases.
+or grab `cc-same-cli-<version>-macos-arm64.tar.gz` from Releases.
 
 The first time a sync copies sessions into the account Claude has open, quit and reopen Claude
 once: it only reads its session list at startup. After that, switching accounts needs nothing.
@@ -97,7 +90,7 @@ cc-same snapshots      list snapshots
 cc-same restore <id>   put every session list back as it was (quit Claude first)
 cc-same retention      how long Claude Code keeps transcripts (--keep, --undo)
 cc-same accounts       your accounts, numbered, with their plan usage (--json)
-cc-same switch [<who>] switch Claude to an account, or the next one (--strategy best) (macOS, Linux)
+cc-same switch [<who>] switch Claude to an account, or the next one (--strategy best)
 cc-same add            restart Claude signed out, to add an account (the current one is kept)
 cc-same remove <who>   remove an account: its sign-in and its sessions (--keep-sessions)
 cc-same alias <who> <name>, disable <who>, enable <who>, move <who> <number>
@@ -139,8 +132,9 @@ folder. CC Same can undo that setup for you (`cc-same fix-symlinks`).
   appeared or changed since planning.
 - Fields that belong to one account (its connectors, Remote Control mirrors, published
   artifacts, pins) never travel to another.
-- Syncing needs no network access: everything happens on your machine. The app only goes online
-  to ask GitHub for a new version once a day and to download it; Settings › Updates turns that off.
+- Nothing goes online: everything happens on your machine. `scripts/check-offline.sh` checks a
+  built program for it. Claude itself still talks to Anthropic, as it does without CC Same.
+- No logs: messages go to the terminal a command runs in, and the background agent's go nowhere.
 
 ## Building from source
 
@@ -158,28 +152,19 @@ framework; `cargo app`, `cargo app-build`, `cargo app-clippy` and `cargo app-tes
 Interface text is in [`crates/app/locales/app.yml`](crates/app/locales/app.yml), one entry per
 message with a line per language.
 
-Linux needs `clang cmake libfontconfig-dev libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev
-libxkbcommon-x11-dev libzstd-dev pkg-config` for the app.
-
 ### Releasing
 
 Bump `version` in `Cargo.toml` and `crates/app/Cargo.toml` and add a `## <version> - <date>` section
-to [CHANGELOG.md](CHANGELOG.md): it becomes the release notes, and the app shows it as *What's new*.
-Pushing a `v*` tag builds every platform and attaches the files to a GitHub release. Mac builds are
-signed with a Developer ID, notarized and stapled when the repository has these (otherwise they are
-ad-hoc signed):
+to [CHANGELOG.md](CHANGELOG.md): it becomes the release notes. Then, on a Mac with Apple silicon:
 
-| Name | Kind | What |
-| --- | --- | --- |
-| `APPLE_CERTIFICATE_P12_BASE64` | secret | The Developer ID Application certificate and key, exported as `.p12`, base64 |
-| `APPLE_CERTIFICATE_PASSWORD` | secret | The `.p12` password |
-| `APPLE_API_KEY_P8_BASE64` | secret | An App Store Connect API key (`.p8`), base64 |
-| `APPLE_API_KEY_ID` | variable | That key's ID |
-| `APPLE_API_ISSUER` | variable | The issuer ID shown with the key in App Store Connect |
-| `APPLE_SIGNING_IDENTITY` | variable | `Developer ID Application: <name> (<team>)` |
+```bash
+scripts/bundle-macos.sh
+scripts/check-offline.sh "dist/CC Same.app/Contents/MacOS/CC Same" target/release/cc-same
+```
 
-The same on your Mac: `CODESIGN_IDENTITY=… NOTARIZE=1 APPLE_API_KEY=… APPLE_API_KEY_ID=… APPLE_API_ISSUER=…
-scripts/bundle-macos.sh`.
+and attach the `.dmg`, `.zip` and `.tar.gz` from `dist/` to a GitHub release. The app is ad-hoc signed
+unless you have a Developer ID: `CODESIGN_IDENTITY=… NOTARIZE=1 APPLE_API_KEY=… APPLE_API_KEY_ID=…
+APPLE_API_ISSUER=… scripts/bundle-macos.sh`.
 
 The app is built with Longbridge's [GPUI Kit](https://github.com/longbridge/gpui-kit) on
 [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), Zed's GPU-accelerated UI

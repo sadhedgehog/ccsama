@@ -38,11 +38,6 @@ pub struct Config {
     /// Desktop app, macOS: keep the app in the Dock with its window closed (it is there while the
     /// window is open).
     pub dock: bool,
-    /// Desktop app: look for a new version on GitHub once a day.
-    pub check_updates: bool,
-    /// Desktop app: download new versions in the background and install them while the window
-    /// is closed.
-    pub auto_update: bool,
 }
 
 impl Default for Config {
@@ -59,8 +54,6 @@ impl Default for Config {
             language: "system".into(),
             tray: true,
             dock: false,
-            check_updates: true,
-            auto_update: true,
         }
     }
 }

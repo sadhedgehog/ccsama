@@ -200,7 +200,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Sync { yes } => sync(&ctx, yes),
         Cmd::Watch { interval, iterations, foreground } => {
             if !foreground {
-                ctx.logger.set_sink(LogSink::File(ctx.paths.log_file.clone()));
+                ctx.logger.set_sink(LogSink::Silent);
             }
             let opts = WatchOptions { interval: Duration::from_secs_f64(interval.max(0.2)), iterations };
             watch::run(&ctx, &opts, &AtomicBool::new(false));
@@ -506,7 +506,6 @@ fn install(ctx: &Ctx, yes: bool) -> Result<()> {
     };
     let installed = service::install(ctx, &source, name)?;
     println!("Background sync is on ({}).", installed.display());
-    println!("Log: {}", ctx.paths.log_file.display());
     if !out.seeded_while_loaded.is_empty() {
         println!("Quit and reopen Claude once to see the sessions copied into the account it has open.");
     }
@@ -833,7 +832,6 @@ fn status(ctx: &Ctx) -> Result<()> {
         let list: Vec<String> = keys.iter().map(|k| k.split('/').map(short).collect::<Vec<_>>().join("/")).collect();
         println!("Linked {surface}: {}", list.join(", "));
     }
-    println!("Log: {}", ctx.paths.log_file.display());
     Ok(())
 }
 

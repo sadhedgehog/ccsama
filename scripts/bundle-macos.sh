@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build "CC Same.app", a DMG and release archives for this Mac's architecture.
+# Build "CC Same.app", a DMG and release archives. Macs with Apple silicon only.
 #
 #   scripts/bundle-macos.sh                                        # ad-hoc signed, in dist/
 #   CODESIGN_IDENTITY="Developer ID Application: …" scripts/bundle-macos.sh
@@ -10,11 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-case "$(uname -m)" in
-  x86_64 | amd64) arch=x64 ;;
-  arm64 | aarch64) arch=arm64 ;;
-  *) arch="$(uname -m)" ;;
-esac
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "This fork builds for Macs with Apple silicon only" >&2; exit 2; }
+arch=arm64
 out="${CC_SAME_OUTPUT:-dist}"
 identity="${CODESIGN_IDENTITY:--}"
 bundle_id="io.github.songkeys.cc-same"

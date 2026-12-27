@@ -21,8 +21,6 @@ pub struct Paths {
     pub desktop_logs: Vec<PathBuf>,
     /// Our state: config, snapshots, trash, lock.
     pub state_dir: PathBuf,
-    /// Our log file (used by the background agent).
-    pub log_file: PathBuf,
     /// Claude Code transcript roots (`~/.claude/projects`, `$CLAUDE_CONFIG_DIR/projects`).
     pub projects: Vec<PathBuf>,
     /// Claude Code user settings (`cleanupPeriodDays` lives here).
@@ -51,7 +49,6 @@ impl Paths {
             Some(dir) => vec![dir],
             None => default_desktop_logs(&user_data),
         };
-        let log_file = default_log_file(&state_dir);
         let claude_home = env_path("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home().join(".claude"));
         let projects = match env::var_os("CC_SAME_PROJECTS") {
             Some(v) if !v.is_empty() => env::split_paths(&v).collect(),
@@ -67,7 +64,6 @@ impl Paths {
             user_data,
             desktop_logs,
             state_dir,
-            log_file,
             projects,
             claude_settings: claude_home.join("settings.json"),
             managed_settings: default_managed_settings(),
@@ -261,20 +257,8 @@ fn adopt_legacy_state(state_dir: &Path) {
     for legacy in LEGACY_NAMES {
         let old = state_dir_named(legacy);
         if old.is_dir() && std::fs::rename(&old, state_dir).is_ok() {
-            if cfg!(target_os = "macos") {
-                let logs = home().join("Library").join("Logs");
-                let _ = std::fs::rename(logs.join(format!("{legacy}.log")), logs.join("cc-same.log"));
-            }
             return;
         }
-    }
-}
-
-fn default_log_file(state_dir: &Path) -> PathBuf {
-    if cfg!(target_os = "macos") && state_dir == default_state_dir() {
-        home().join("Library").join("Logs").join("cc-same.log")
-    } else {
-        state_dir.join("cc-same.log")
     }
 }
 

@@ -286,9 +286,8 @@ mod platform {
         }
     }
 
-    /// The LaunchAgent: `program` at login and whenever it stops, logging to `log`.
-    pub(super) fn plist(program: &[String], log: &Path) -> String {
-        let log = xml(&log.to_string_lossy());
+    /// The LaunchAgent: `program` at login and whenever it stops. What it prints goes nowhere.
+    pub(super) fn plist(program: &[String]) -> String {
         let args: String = program.iter().map(|a| format!("\n        <string>{}</string>", xml(a))).collect();
         format!(
             r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -313,9 +312,9 @@ mod platform {
     <key>ThrottleInterval</key>
     <integer>30</integer>
     <key>StandardOutPath</key>
-    <string>{log}</string>
+    <string>/dev/null</string>
     <key>StandardErrorPath</key>
-    <string>{log}</string>
+    <string>/dev/null</string>
     <key>AssociatedBundleIdentifiers</key>
     <array>
         <string>{APP_BUNDLE_ID}</string>
@@ -326,13 +325,13 @@ mod platform {
         )
     }
 
-    pub fn register(ctx: &Ctx, program: &[String]) -> Result<()> {
+    pub fn register(_ctx: &Ctx, program: &[String]) -> Result<()> {
         for legacy in LEGACY_LABELS {
             bootout(legacy);
             let _ = fs::remove_file(plist_path(legacy));
         }
         let path = plist_path(LABEL);
-        let body = plist(program, &ctx.paths.log_file.with_extension("agent.log"));
+        let body = plist(program);
         // The same job, loaded already (after an update, a new program at the same path): restart
         // it in place, without unloading it.
         if fs::read_to_string(&path).is_ok_and(|current| current == body) && loaded(LABEL) {
@@ -691,9 +690,10 @@ mod tests {
     fn launch_agent_names_the_app_and_reads_back() {
         let program: Vec<String> =
             ["/Users/a & b/cc-same-agent", "--state-dir", "/tmp/<state>", "watch"].map(String::from).to_vec();
-        let plist = super::platform::plist(&program, std::path::Path::new("/tmp/agent.log"));
+        let plist = super::platform::plist(&program);
         assert!(plist.contains("<key>AssociatedBundleIdentifiers</key>"));
         assert!(plist.contains("<string>io.github.songkeys.cc-same</string>"));
         assert_eq!(super::platform::program_arguments(&plist), program);
+        assert_eq!(plist.matches("<string>/dev/null</string>").count(), 2, "the agent keeps no log");
     }
 }

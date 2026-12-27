@@ -2,8 +2,6 @@ use crate::config::Config;
 use crate::model::Record;
 use crate::paths::Paths;
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, OpenOptions};
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
@@ -32,10 +30,10 @@ impl FakeDesktop {
     }
 }
 
+/// Where messages go: the terminal a command runs in, or nowhere. Nothing is written to a file.
 #[derive(Clone, Debug)]
 pub enum LogSink {
     Stderr,
-    File(PathBuf),
     Silent,
 }
 
@@ -57,18 +55,6 @@ impl Logger {
         match &*self.sink.lock().unwrap() {
             LogSink::Stderr => eprintln!("{msg}"),
             LogSink::Silent => {}
-            LogSink::File(path) => {
-                if fs::metadata(path).map(|m| m.len() > 5 * 1024 * 1024).unwrap_or(false) {
-                    let _ = fs::rename(path, path.with_extension("log.1"));
-                }
-                if let Some(parent) = path.parent() {
-                    let _ = fs::create_dir_all(parent);
-                }
-                if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
-                    let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
-                    let _ = writeln!(f, "{now} {msg}");
-                }
-            }
         }
     }
 }

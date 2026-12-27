@@ -92,7 +92,7 @@ pub fn ensure_active_partition(ctx: &Ctx, app: &AppState, state: &State) {
 }
 
 /// Entry point for background-agent binaries: `[--user-data <dir>] [--state-dir <dir>] [watch]`.
-/// Logs to the log file and runs until the process is stopped.
+/// Keeps no log, and runs until the process is stopped.
 pub fn run_agent(args: impl IntoIterator<Item = std::ffi::OsString>) {
     use crate::{Config, Ctx, FakeDesktop, LogSink, Paths};
     use std::path::PathBuf;
@@ -109,8 +109,7 @@ pub fn run_agent(args: impl IntoIterator<Item = std::ffi::OsString>) {
     let detected = Paths::detect();
     let paths = Paths::new(user_data.unwrap_or(detected.user_data), state_dir.unwrap_or(detected.state_dir));
     let config = Config::load(&paths).unwrap_or_default();
-    let log = LogSink::File(paths.log_file.clone());
-    let ctx = Ctx::new(paths, config, FakeDesktop::from_env(), log);
+    let ctx = Ctx::new(paths, config, FakeDesktop::from_env(), LogSink::Silent);
     run(&ctx, &WatchOptions::default(), &AtomicBool::new(false));
 }
 
